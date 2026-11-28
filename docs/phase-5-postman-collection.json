@@ -1,0 +1,414 @@
+{
+  "info": {
+    "name": "Campus Errand Hub - Phase 5",
+    "_postman_id": "d5a3c1e8-7f2b-4c9a-8e61-2b4f9a6d1c20",
+    "description": "Phase 5 Smart Errand Assistant. Run the requests in order. The collection creates its own vendor, services and student with a fresh suffix, then plans three errands. Change baseUrl to http://localhost:8081 if port 8080 is busy.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "suffix", "value": "" },
+    { "key": "deadline", "value": "" },
+    { "key": "shortDeadline", "value": "" },
+    { "key": "vendorToken", "value": "" },
+    { "key": "vendorId", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "studentId", "value": "" },
+    { "key": "printingServiceId", "value": "" },
+    { "key": "parcelServiceId", "value": "" },
+    { "key": "essentialsServiceId", "value": "" },
+    { "key": "planCompletion", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.info.requestName === '00 - Health' || !pm.collectionVariables.get('suffix')) {",
+          "    pm.collectionVariables.set('suffix', Date.now().toString().slice(-6));",
+          "}",
+          "const d = new Date();",
+          "d.setDate(d.getDate() + 7);",
+          "const yyyy = d.getFullYear();",
+          "const mm = String(d.getMonth() + 1).padStart(2, '0');",
+          "const dd = String(d.getDate()).padStart(2, '0');",
+          "pm.collectionVariables.set('deadline', `${yyyy}-${mm}-${dd}T14:00`);",
+          "pm.collectionVariables.set('shortDeadline', `${yyyy}-${mm}-${dd}T13:05`);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "health"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('status is UP', () => pm.expect(body.status).to.eql('UP'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Register vendor",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"VENDOR\",\n  \"username\": \"p5vendor{{suffix}}\",\n  \"password\": \"Vendor@123\",\n  \"fullName\": \"Campus Services\",\n  \"email\": \"p5vendor{{suffix}}@campus.edu\",\n  \"phone\": \"0199999999\",\n  \"businessName\": \"Campus Services\",\n  \"businessLocation\": \"Block A\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('vendorToken', body.token);",
+              "pm.collectionVariables.set('vendorId', body.user.id);",
+              "pm.test('vendor token saved', () => pm.expect(body.token).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Create printing service",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Library printing\",\n  \"description\": \"Phase 5 Postman service\",\n  \"category\": \"PRINTING\",\n  \"price\": 0.20,\n  \"location\": \"Library\",\n  \"openTime\": \"08:00\",\n  \"closeTime\": \"18:00\",\n  \"durationMinutes\": 10\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/services",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "services"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('printingServiceId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Create parcel service",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Parcel collection\",\n  \"description\": \"Phase 5 Postman service\",\n  \"category\": \"PARCEL\",\n  \"price\": 2.00,\n  \"location\": \"Block C\",\n  \"openTime\": \"09:00\",\n  \"closeTime\": \"17:00\",\n  \"durationMinutes\": 15\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/services",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "services"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('parcelServiceId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Create essentials service",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Notebook\",\n  \"description\": \"Phase 5 Postman service\",\n  \"category\": \"ESSENTIALS\",\n  \"price\": 3.50,\n  \"location\": \"Student Center\",\n  \"openTime\": \"08:00\",\n  \"closeTime\": \"20:00\",\n  \"durationMinutes\": 10\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/services",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "services"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('essentialsServiceId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Register student",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"STUDENT\",\n  \"username\": \"p5student{{suffix}}\",\n  \"password\": \"Student@123\",\n  \"fullName\": \"Ali Rahman\",\n  \"email\": \"p5student{{suffix}}@campus.edu\",\n  \"phone\": \"0123456789\",\n  \"studentNumber\": \"P5{{suffix}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('studentToken', body.token);",
+              "pm.collectionVariables.set('studentId', body.user.id);",
+              "pm.test('student token saved', () => pm.expect(body.token).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Plan three errands",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startingLocation\": \"Library\",\n  \"startTime\": \"13:00\",\n  \"deadline\": \"{{deadline}}\",\n  \"errands\": [\n    {\n      \"name\": \"Buy notebook\",\n      \"category\": \"ESSENTIALS\",\n      \"priority\": \"MEDIUM\",\n      \"preferredCompletionTime\": \"13:55\",\n      \"estimatedDurationMinutes\": 10\n    },\n    {\n      \"name\": \"Collect parcel\",\n      \"category\": \"PARCEL\",\n      \"priority\": \"URGENT\",\n      \"preferredCompletionTime\": \"13:40\",\n      \"estimatedDurationMinutes\": 15\n    },\n    {\n      \"name\": \"Print assignment\",\n      \"category\": \"PRINTING\",\n      \"priority\": \"HIGH\",\n      \"preferredCompletionTime\": \"13:20\",\n      \"estimatedDurationMinutes\": 10\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/errands/plan",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "errands", "plan"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('feasible and tight', () => {",
+              "    pm.expect(body.feasible).to.eql(true);",
+              "    pm.expect(body.feasibility).to.eql('TIGHT');",
+              "});",
+              "pm.test('three stops in the expected order', () => {",
+              "    pm.expect(body.stopCount).to.eql(3);",
+              "    pm.expect(body.stops[0].errandName).to.eql('Print assignment');",
+              "    pm.expect(body.stops[1].errandName).to.eql('Collect parcel');",
+              "    pm.expect(body.stops[2].errandName).to.eql('Buy notebook');",
+              "});",
+              "pm.test('totals', () => {",
+              "    pm.expect(body.totalTravelMinutes).to.eql(13);",
+              "    pm.expect(body.totalTaskMinutes).to.eql(35);",
+              "    pm.expect(body.totalDurationMinutes).to.eql(48);",
+              "    pm.expect(body.slackMinutes).to.eql(12);",
+              "    pm.expect(body.estimatedCompletionTime).to.eql('13:48');",
+              "});",
+              "pm.test('not claimed optimal', () => pm.expect(body.optimal).to.eql(false));",
+              "pm.collectionVariables.set('planCompletion', body.estimatedCompletionTime);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Plan self-run fallback",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startingLocation\": \"Library\",\n  \"startTime\": \"13:00\",\n  \"deadline\": \"{{deadline}}\",\n  \"errands\": [\n    {\n      \"name\": \"Do laundry\",\n      \"category\": \"LAUNDRY\",\n      \"priority\": \"MEDIUM\",\n      \"estimatedDurationMinutes\": 20,\n      \"location\": \"Hostel\"\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/errands/plan",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "errands", "plan"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('self-run fallback', () => {",
+              "    pm.expect(body.feasible).to.eql(true);",
+              "    pm.expect(body.stops[0].providerType).to.eql('SELF_RUN');",
+              "    pm.expect(body.stops[0].serviceId).to.eql(0);",
+              "    pm.expect(body.stops[0].vendorId).to.eql(0);",
+              "});",
+              "pm.test('warning explains the fallback', () => {",
+              "    pm.expect(body.warnings.length).to.be.above(0);",
+              "    pm.expect(body.warnings.join(' ')).to.include('No available marketplace provider');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Plan infeasible deadline",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startingLocation\": \"Library\",\n  \"startTime\": \"13:00\",\n  \"deadline\": \"{{shortDeadline}}\",\n  \"errands\": [\n    {\n      \"name\": \"Print assignment\",\n      \"category\": \"PRINTING\",\n      \"priority\": \"HIGH\",\n      \"estimatedDurationMinutes\": 10\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/errands/plan",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "errands", "plan"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK with an infeasible plan', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('infeasible and late', () => {",
+              "    pm.expect(body.feasible).to.eql(false);",
+              "    pm.expect(body.feasibility).to.eql('INFEASIBLE');",
+              "    pm.expect(body.slackMinutes).to.eql(-5);",
+              "});",
+              "pm.test('warning and suggestion are present', () => {",
+              "    pm.expect(body.warnings.length).to.be.above(0);",
+              "    pm.expect(body.suggestions.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Plan without token",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startingLocation\": \"Library\",\n  \"startTime\": \"13:00\",\n  \"deadline\": \"{{deadline}}\",\n  \"errands\": [\n    {\n      \"name\": \"Print assignment\",\n      \"category\": \"PRINTING\",\n      \"priority\": \"HIGH\",\n      \"estimatedDurationMinutes\": 10\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/errands/plan",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "errands", "plan"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+              "pm.test('status field is 401', () => pm.expect(pm.response.json().status).to.eql(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Plan with vendor token",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startingLocation\": \"Library\",\n  \"startTime\": \"13:00\",\n  \"deadline\": \"{{deadline}}\",\n  \"errands\": [\n    {\n      \"name\": \"Print assignment\",\n      \"category\": \"PRINTING\",\n      \"priority\": \"HIGH\",\n      \"estimatedDurationMinutes\": 10\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/errands/plan",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "errands", "plan"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+              "pm.test('status field is 403', () => pm.expect(pm.response.json().status).to.eql(403));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

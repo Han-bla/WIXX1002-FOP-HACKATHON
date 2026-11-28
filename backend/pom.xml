@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!--
+		Spring Boot parent: supplies tested versions for Spring, Jackson, JUnit, etc.
+		We do NOT add a <version> to the starters below because the parent manages them.
+	-->
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.2.0</version>
+		<relativePath/> <!-- always download the parent from Maven Central -->
+	</parent>
+
+	<groupId>com.campus</groupId>
+	<artifactId>campus-errand-hub</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<name>campus-errand-hub</name>
+	<description>Campus Errand Hub - campus service marketplace backend</description>
+
+	<properties>
+		<!--
+			Compile for Java 17 bytecode so the whole team can run it on Java 17+.
+			The JDK installed on this machine is newer (25); that is fine.
+		-->
+		<java.version>17</java.version>
+	</properties>
+
+	<dependencies>
+		<!--
+			Spring Web (MVC + embedded Tomcat + Jackson JSON).
+			Spring Boot 4 renamed spring-boot-starter-web to spring-boot-starter-webmvc.
+			It is the same "Spring Web" capability, just a new artifact name.
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+
+		<!-- Bean Validation (Jakarta Validation / Hibernate Validator) for @Valid DTO checks. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+
+		<!-- Test-only dependencies (JUnit 5, AssertJ, MockMvc, JSONPath). Not shipped in the jar. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<!-- Lets `mvnw spring-boot:run` start the app and packages an executable jar. -->
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+
+</project>

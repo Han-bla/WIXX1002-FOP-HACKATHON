@@ -1,0 +1,820 @@
+{
+  "info": {
+    "name": "Campus Errand Hub - Phase 4",
+    "_postman_id": "c4e2f7a0-4b7e-4c2e-9b2a-6f1d8e3a5c10",
+    "description": "Phase 4 authentication, service catalog and booking flow. Run the requests in order with the Collection Runner. The collection creates its own student and vendor with a fresh suffix, so it can be re-run against the same server.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "suffix", "value": "" },
+    { "key": "bookingDate", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "vendorToken", "value": "" },
+    { "key": "studentId", "value": "" },
+    { "key": "vendorId", "value": "" },
+    { "key": "serviceId", "value": "" },
+    { "key": "bookingId", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.info.requestName === '01 - Health' || !pm.collectionVariables.get('suffix')) {",
+          "    pm.collectionVariables.set('suffix', Date.now().toString().slice(-6));",
+          "}",
+          "const d = new Date();",
+          "d.setDate(d.getDate() + 1);",
+          "const yyyy = d.getFullYear();",
+          "const mm = String(d.getMonth() + 1).padStart(2, '0');",
+          "const dd = String(d.getDate()).padStart(2, '0');",
+          "pm.collectionVariables.set('bookingDate', yyyy + '-' + mm + '-' + dd);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/health"
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Register Student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('role is STUDENT', () => pm.expect(body.user.role).to.eql('STUDENT'));",
+              "pm.test('token returned', () => pm.expect(body.token.length).to.be.above(0));",
+              "pm.collectionVariables.set('studentToken', body.token);",
+              "pm.collectionVariables.set('studentId', body.user.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"role\":\"STUDENT\",\"username\":\"student{{suffix}}\",\"password\":\"Student@123\",\"fullName\":\"Ali Rahman\",\"email\":\"student{{suffix}}@campus.edu\",\"phone\":\"0123456789\",\"studentNumber\":\"A{{suffix}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Register Vendor",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('role is VENDOR', () => pm.expect(body.user.role).to.eql('VENDOR'));",
+              "pm.test('vendor is approved', () => pm.expect(body.user.approved).to.eql(true));",
+              "pm.collectionVariables.set('vendorToken', body.token);",
+              "pm.collectionVariables.set('vendorId', body.user.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"role\":\"VENDOR\",\"username\":\"vendor{{suffix}}\",\"password\":\"Vendor@123\",\"fullName\":\"Campus Print\",\"email\":\"vendor{{suffix}}@campus.edu\",\"phone\":\"0199999999\",\"businessName\":\"Campus Print\",\"businessLocation\":\"Block A\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Duplicate Email (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+              "pm.test('conflict status body', () => pm.expect(pm.response.json().status).to.eql(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"role\":\"STUDENT\",\"username\":\"other{{suffix}}\",\"password\":\"Student@123\",\"fullName\":\"Other Student\",\"email\":\"student{{suffix}}@campus.edu\",\"phone\":\"0123456789\",\"studentNumber\":\"B{{suffix}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Login Student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('studentToken', body.token);",
+              "pm.collectionVariables.set('studentId', body.user.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"identifier\":\"student{{suffix}}@campus.edu\",\"password\":\"Student@123\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Login Vendor",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('vendorToken', body.token);",
+              "pm.collectionVariables.set('vendorId', body.user.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"identifier\":\"vendor{{suffix}}\",\"password\":\"Vendor@123\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Me",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('student role', () => pm.expect(pm.response.json().role).to.eql('STUDENT'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Create Service",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('available by default', () => pm.expect(body.available).to.eql(true));",
+              "pm.collectionVariables.set('serviceId', body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"A4 Printing\",\"description\":\"Black and white A4 printing\",\"category\":\"PRINTING\",\"price\":8.00,\"location\":\"Block A\",\"openTime\":\"08:00\",\"closeTime\":\"18:00\",\"durationMinutes\":10}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/services"
+      },
+      "response": []
+    },
+    {
+      "name": "09 - List Services",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('services array', () => pm.expect(pm.response.json().services).to.be.an('array'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services"
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Search Services",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('at least one match', () => pm.expect(pm.response.json().count).to.be.at.least(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services?keyword=print"
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Filter Services",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('services array', () => pm.expect(pm.response.json().services).to.be.an('array'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services?category=PRINTING&minPrice=1&maxPrice=20&availableOnly=true"
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Get Service",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('same service id', () => pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get('serviceId'))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services/{{serviceId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "13 - Availability",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('available', () => pm.expect(body.available).to.eql(true));",
+              "pm.test('open at 10:00', () => pm.expect(body.openAtRequestedTime).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services/{{serviceId}}/availability?time=10:00"
+      },
+      "response": []
+    },
+    {
+      "name": "14 - Update Service",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('title updated', () => pm.expect(body.title).to.eql('Colour Printing'));",
+              "pm.test('price updated', () => pm.expect(body.price).to.eql(9.5));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Colour Printing\",\"description\":\"Colour A4 printing\",\"category\":\"PRINTING\",\"price\":9.50,\"location\":\"Block A\",\"openTime\":\"08:00\",\"closeTime\":\"18:00\",\"durationMinutes\":10,\"available\":true}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/services/{{serviceId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Create Booking",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('starts PENDING', () => pm.expect(body.status).to.eql('PENDING'));",
+              "pm.test('price copied from service', () => pm.expect(body.totalPrice).to.eql(9.5));",
+              "pm.test('student id from token', () => pm.expect(String(body.studentId)).to.eql(String(pm.collectionVariables.get('studentId'))));",
+              "pm.collectionVariables.set('bookingId', body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"serviceId\":{{serviceId}},\"scheduledDate\":\"{{bookingDate}}\",\"scheduledTime\":\"10:00\",\"notes\":\"Print 40 pages\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/bookings"
+      },
+      "response": []
+    },
+    {
+      "name": "16 - Student Bookings",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('at least one booking', () => pm.expect(pm.response.json().count).to.be.at.least(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/bookings/student/{{studentId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "17 - Vendor Bookings",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('at least one booking', () => pm.expect(pm.response.json().count).to.be.at.least(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/bookings/vendor/{{vendorId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "18 - Accept Booking",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('ACCEPTED', () => pm.expect(pm.response.json().status).to.eql('ACCEPTED'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"ACCEPTED\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+      },
+      "response": []
+    },
+    {
+      "name": "19 - Start Progress",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('IN_PROGRESS', () => pm.expect(pm.response.json().status).to.eql('IN_PROGRESS'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"IN_PROGRESS\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+      },
+      "response": []
+    },
+    {
+      "name": "20 - Ready for Collection",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('READY_FOR_COLLECTION', () => pm.expect(pm.response.json().status).to.eql('READY_FOR_COLLECTION'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"READY_FOR_COLLECTION\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+      },
+      "response": []
+    },
+    {
+      "name": "21 - Complete Booking",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('COMPLETED', () => pm.expect(pm.response.json().status).to.eql('COMPLETED'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"COMPLETED\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+      },
+      "response": []
+    },
+    {
+      "name": "22 - Invalid Transition (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('error status body', () => pm.expect(pm.response.json().status).to.eql(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"CANCELLED\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+      },
+      "response": []
+    },
+    {
+      "name": "23 - Student Cannot Create Service (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+              "pm.test('forbidden status body', () => pm.expect(pm.response.json().status).to.eql(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"A4 Printing\",\"description\":\"Black and white A4 printing\",\"category\":\"PRINTING\",\"price\":8.00,\"location\":\"Block A\",\"openTime\":\"08:00\",\"closeTime\":\"18:00\",\"durationMinutes\":10}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/services"
+      },
+      "response": []
+    },
+    {
+      "name": "24 - Delete Service (soft)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('message returned', () => pm.expect(pm.response.json().message.length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/services/{{serviceId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "25 - Get Deactivated Service",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('available is false', () => pm.expect(pm.response.json().available).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services/{{serviceId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "26 - Hard Delete as Vendor (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+              "pm.test('forbidden status body', () => pm.expect(pm.response.json().status).to.eql(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{vendorToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/services/{{serviceId}}?hard=true"
+      },
+      "response": []
+    },
+    {
+      "name": "27 - Invalid Email (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('field error on email', () => pm.expect(body.fieldErrors[0].field).to.eql('email'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"role\":\"STUDENT\",\"username\":\"bad{{suffix}}\",\"password\":\"Student@123\",\"fullName\":\"Bad Email\",\"email\":\"not-an-email\",\"phone\":\"0123456789\",\"studentNumber\":\"C{{suffix}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "28 - Missing Service (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+              "pm.test('not found status body', () => pm.expect(pm.response.json().status).to.eql(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/services/999999"
+      },
+      "response": []
+    },
+    {
+      "name": "29 - Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/auth/logout"
+      },
+      "response": []
+    },
+    {
+      "name": "30 - Me After Logout (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+              "pm.test('unauthorized status body', () => pm.expect(pm.response.json().status).to.eql(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "response": []
+    }
+  ]
+}

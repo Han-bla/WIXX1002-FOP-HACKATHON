@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+backend/target/
+frontend/dist/
+
+# Local runtime data and secrets
+backend/data/
+.env
+.env.local
+.env.*.local
+*.tmp
+*.bak
+
+# Logs and editor/OS files
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
